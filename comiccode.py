@@ -1,5 +1,7 @@
 import requests
 import os
+import re
+import time
 
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
@@ -68,14 +70,17 @@ def adddatesgo():
 def comicpullking():
     for name, link in comiclistking.items():
         headers = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/50.0.2661.102 Safari/537.36'}
-        page = requests.get(link, headers=headers).content.decode()
+        response = requests.get(link, headers=headers)
+        page = response.content.decode()
 
         if page.find(patternking)>0:
             comicstrip.update({name: page.split(patternking)[1].split('"')[0]})
             print('Found and added %s' % name)
 
         else:
-            print('ComicsKingdom: Did not add %s' % name)
+            title = re.search(r'<title[^>]*>(.*?)</title>', page, re.IGNORECASE | re.DOTALL)
+            title = title.group(1).strip() if title else '(no title)'
+            print('ComicsKingdom: Did not add %s (HTTP %s, page title: %s)' % (name, response.status_code, title))
 
 def comicpullgo():
     options = Options()
@@ -99,7 +104,8 @@ def comicpullgo():
             comicstrip.update({name: image_url})
             print('Found and added %s' % name)
         except NoSuchElementException:
-            print('GoComics: Did not add %s' % name)
+            print('GoComics: Did not add %s (page title: %s)' % (name, driver.title))
+        time.sleep(10)  # pause between pages so GoComics doesn't block us for requesting too fast
 
     driver.quit()
 
