@@ -5,7 +5,9 @@ import time
 
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
-from selenium.common.exceptions import NoSuchElementException
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.common.exceptions import NoSuchElementException, TimeoutException
 
 from datetime import date
 
@@ -35,7 +37,7 @@ comiclistgo = {
 "PEANUTS by Charles Schultz" : "http://www.gocomics.com/peanuts/",
 "GARFIELD by Jim Davis": "http://www.gocomics.com/garfield/",
 "FOXTROT by Bill Amend": "http://www.gocomics.com/foxtrot/",
-"DILBERT by Scott Adams": "http://www.gocomics.com/dilbert-classics/",
+#"DILBERT by Scott Adams": "http://www.gocomics.com/dilbert-classics/", # No longer on GoComics
 "GET FUZZY by Darby Conley": "http://www.gocomics.com/getfuzzy/",
 "BABY BLUES by Rick Kirkman and Jerry Scott": "http://www.gocomics.com/babyblues/",
 "MOTHER GOOSE & GRIMM by Mike Peters": "http://www.gocomics.com/mother-goose-and-grimm/",
@@ -49,7 +51,7 @@ comiclistking = {
 "BLONDIE by Dean Young and John Marshall": "http://comicskingdom.com/blondie/",
 "BEETLE BAILEY by Mort Walker": "http://comicskingdom.com/beetle-bailey-1/",
 # Funky Winkerbean officially ended on 2022-12-31 - Crankshaft is still going, though!
-"FUNKY WINKERBEAN by Tom Batiuk": "http://comicskingdom.com/funky-winkerbean/",
+#"FUNKY WINKERBEAN by Tom Batiuk": "http://comicskingdom.com/funky-winkerbean/", # No longer on Comics Kingdom
 "HAGAR THE HORRIBLE by Chris Browne": "http://comicskingdom.com/hagar-the-horrible/",
 "HI AND LOIS by Brian Walker, Greg Walker and Chance Browne": "http://comicskingdom.com/hi-and-lois/",
 "ZITS by Jerry Scott and Jim Borgman": "http://comicskingdom.com/zits/",
@@ -99,11 +101,13 @@ def comicpullgo():
     for name, link in comiclistgo.items():
         try:
             driver.get(link)
-            meta_tag = driver.find_element("css selector", 'meta[name="twitter:image"]')
+            # wait up to 20 seconds for the comic image, in case GoComics shows a security-check page first
+            meta_tag = WebDriverWait(driver, 20).until(
+                EC.presence_of_element_located(("css selector", 'meta[name="twitter:image"]')))
             image_url = meta_tag.get_attribute("content")
             comicstrip.update({name: image_url})
             print('Found and added %s' % name)
-        except NoSuchElementException:
+        except (NoSuchElementException, TimeoutException):
             print('GoComics: Did not add %s (page title: %s)' % (name, driver.title))
         time.sleep(10)  # pause between pages so GoComics doesn't block us for requesting too fast
 
