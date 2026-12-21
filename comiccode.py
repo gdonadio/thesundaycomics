@@ -7,7 +7,7 @@ from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
-from selenium.common.exceptions import NoSuchElementException, TimeoutException
+from selenium.common.exceptions import NoSuchElementException, TimeoutException, WebDriverException
 
 from datetime import date
 
@@ -84,6 +84,13 @@ def comicpullking():
             title = title.group(1).strip() if title else '(no title)'
             print('ComicsKingdom: Did not add %s (HTTP %s, page title: %s)' % (name, response.status_code, title))
 
+def safetitle(driver):
+    # reading the title can itself fail after a stuck page, so don't let it crash the run
+    try:
+        return driver.title
+    except WebDriverException:
+        return '(unknown)'
+
 def comicpullgo():
     options = Options()
     options.add_argument("--headless=new")
@@ -97,6 +104,7 @@ def comicpullgo():
     options.add_experimental_option("useAutomationExtension", False)
 
     driver = webdriver.Chrome(options=options)
+    driver.set_page_load_timeout(30)  # give up on a page after 30 seconds instead of hanging
 
     for name, link in comiclistgo.items():
         try:
@@ -108,7 +116,9 @@ def comicpullgo():
             comicstrip.update({name: image_url})
             print('Found and added %s' % name)
         except (NoSuchElementException, TimeoutException):
-            print('GoComics: Did not add %s (page title: %s)' % (name, driver.title))
+            print('GoComics: Did not add %s (page title: %s)' % (name, safetitle(driver)))
+        except WebDriverException as e:
+            print('GoComics: Did not add %s (browser error: %s)' % (name, type(e).__name__))
         time.sleep(10)  # pause between pages so GoComics doesn't block us for requesting too fast
 
     driver.quit()
